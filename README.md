@@ -1,107 +1,131 @@
-# 🦜🪞 LangGraph Reflection Agent
 
-This repository contains a reflection-style agent architecture built with LangGraph that improves output quality through self-critique and refinement.
 
-## ✨ Overview
+Voici un exemple de `README.md` en français pour documenter ton graphe et ton pattern.
 
-The reflection agent uses a feedback loop between a generation component and a reflection component to iteratively improve responses to user queries. In this implementation, we've created a Twitter assistant that enhances tweets through multiple rounds of critique and revision.
+Voici le graph Analyse:
 
-```mermaid
-graph LR;
-    __start__([__start__]):::first
-    generate(generate)
-    reflect(reflect)
-    __end__([__end__]):::last
-    __start__ --> generate;
-    generate --> reflect;
-    reflect -.-> generate;
-    generate -.-> __end__;
-    classDef default fill:#f2f0ff,line-height:1.2
-    classDef first fill-opacity:0
-    classDef last fill:#bfb6fc
-```
-[![udemy](https://img.shields.io/badge/LangGraph🦜🔗%20Udemy%20Course-%20Coupon%20%2412.99-brightgreen)](https://www.udemy.com/course/langgraph/?couponCode=APRIL-2025)
+https://smith.langchain.com/o/b21efad8-428c-4881-9841-1be7c287b950/projects/p/0fa00bb9-ca70-4288-8fc2-f9c8775344f8?peeked_trace=b5edf6c4-72e4-4f1b-a3aa-299053833a96&peek=b5edf6c4-72e4-4f1b-a3aa-299053833a96&timeModel=%7B%22duration%22%3A%227d%22%7D
 
-## 🔄 How It Works
 
-1. **Generate**: The initial component creates a response (in our case, a tweet) based on the user's input
-2. **Reflect**: The reflection component evaluates the generated content and provides specific feedback for improvement
-3. **Loop**: The generation component refines its output based on the reflection's feedback
-4. **Termination**: The process ends after a predetermined number of iterations (currently set to 6)
+# Architecture
 
-This approach creates a self-improving system that produces higher quality outputs through deliberate reflection.
+devstral_agent/
+  __init__.py
+  config.py          # chargement .env, création LLM + Tavily
+  schema.py          # MessageGraph, constantes de nœuds
+  prompts.py         # prompts + chains (generate / reflect)
+  tools.py           # tool devstral_bench_validator
+  nodes.py           # benchmarks_node / generation_node / reflection_node / validate_node / write_md_node
+  graph_builder.py   # construction du StateGraph + run_graph
+main.py              # point d’entrée CLI
 
-## 💻 Installation
+
+
+***
+
+# LangGraph Message Processor avec OpenRouter (Devstral 2)
+
+Ce projet illustre un **graphe de traitement de messages** construit avec LangGraph et un LLM Mistral Devstral 2 exposé via l’API OpenRouter.  
+L’objectif est de prendre un message utilisateur, l’améliorer, puis le faire passer dans une boucle de réflexion pour obtenir une version plus percutante et enrichie.
+
+## Architecture du graphe
+
+Le graphe repose sur un schéma d’état simple, `MessageGraph`, qui ne contient qu’une seule clé : `messages`, une liste d’objets `BaseMessage` gérée par le helper `add_messages` de LangGraph.  
+Deux nœuds principaux composent le flux :
+
+- **GENERATE** : améliore le message courant (style plus sympathique et friendly avec smileys).  
+- **REFLECT** : analyse le message et propose des suggestions d’amélioration plus informatives.
+
+Le graphe est initialisé avec `GENERATE` comme point d’entrée, puis alterne entre **GENERATE** et **REFLECT** jusqu’à ce que la condition d’arrêt soit atteinte (plus de 6 messages dans l’historique), auquel cas le graphe renvoie `END`.
+
+## Pattern utilisé : Generate–Reflect Loop
+
+Le pattern implémenté est un **cycle Génération → Réflexion** :
+
+1. **Génération (`generation_node`)**  
+   - Récupère le dernier message de l’état.  
+   - Appelle `generate_chain` (prompt d’amélioration + LLM Devstral 2 + parser texte).  
+   - Ajoute la réponse comme un nouveau `HumanMessage` dans la liste `messages`.
+
+2. **Réflexion (`reflection_node`)**  
+   - Récupère le dernier message (celui généré ou amélioré).  
+   - Appelle `reflect_chain` (prompt d’analyse + LLM Devstral 2 + parser texte).  
+   - Ajoute la réponse comme un nouveau `HumanMessage`.
+
+3. **Condition de continuation**  
+   - La fonction `should_continue` vérifie la longueur de `messages`.  
+   - Si plus de 6 messages, le graphe renvoie `END`, sinon il retourne vers le nœud **REFLECT**, créant une boucle GENERATE ↔ REFLECT.
+
+Ce pattern permet de chaîner plusieurs passes d’amélioration / analyse, en s’appuyant sur l’historique de la conversation stocké dans l’état du graphe.
+
+## Intégration OpenRouter / Devstral 2
+
+Le projet ne dépend pas de l’API OpenAI : il utilise **OpenRouter** comme passerelle vers le modèle **`mistralai/devstral-2512:free`**.
+
+Configuration (dans le code) :
+
+- `OPENROUTER_API_KEY` : clé API OpenRouter.  
+- `OPENROUTER_BASE_URL` : `https://openrouter.ai/api/v1`.  
+- `ChatOpenAI` est instancié avec :
+  - `model="mistralai/devstral-2512:free"`  
+  - `api_key=OPENROUTER_API_KEY`  
+  - `base_url=OPENROUTER_BASE_URL`  
+  - `temperature=0.7`, `max_tokens=1024`  
+  - `default_headers` pour fournir `HTTP-Referer` et `X-Title` (recommandé par OpenRouter pour l’analytics et la politique d’usage).
+
+Les prompts sont définis via `ChatPromptTemplate` :
+
+- `generate_prompt` : améliore un message pour le rendre plus sympathique et friendly avec smileys.  
+- `reflect_prompt` : propose des suggestions d’amélioration plus percutantes et informatives.
+
+Les deux prompts sont chaînés avec le LLM et `StrOutputParser` pour obtenir un texte brut.
+
+## Exécution du projet
+
+### Prérequis
+
+- Python 3.9+  
+- Environnement virtuel + gestionnaire de dépendances (Poetry ou équivalent)  
+- Clé API OpenRouter valide
+
+### Installation (avec Poetry)
 
 ```bash
-# Clone the repository
-git clone https://github.com/emarco177/langgraph-course.git
-cd langgraph-course
-git checkout project/reflection-agent
-
-# Install dependencies using Poetry
 poetry install
 ```
 
-## 📁 Project Structure
+Assure-toi que `langgraph`, `langchain-core`, `langchain-openai`, `python-dotenv` et leurs dépendances sont présents dans ton fichier de configuration.
 
-```
-reflection-agent/
-├── chains.py         # Defines the prompt chains for generation and reflection
-├── main.py           # Implements the core LangGraph structure
-├── pyproject.toml    # Project dependencies and configuration
-└── README.md         # This documentation
-```
+### Configuration
 
-## 🛠️ Implementation Details
+Dans un fichier `.env` à la racine du projet, configure ta clé OpenRouter :
 
-### Main Components
-
-The reflection agent is built with two primary nodes:
-
-1. **Generation Node** (in `chains.py`):
-   - Uses a specialized prompt for creating Twitter content
-   - Responds to critique by refining previously generated content
-
-2. **Reflection Node** (in `chains.py`):
-   - Critiques the generated content against quality criteria
-   - Provides specific recommendations for improvement
-
-## 🔍 Example Usage
-
-```python
-from langchain_core.messages import HumanMessage
-from main import graph
-
-# Create input prompt
-input_tweet = HumanMessage(content="""Make this tweet better:
-@LangChainAI — newly Tool Calling feature is seriously underrated.
-After a long wait, it's here- making the implementation of agents across different models with function calling - super easy.
-Made a video covering their newest blog post""")
-
-# Run the reflection agent
-improved_tweet = graph.invoke(input_tweet)
-print(improved_tweet)
+```env
+OPENROUTER_API_KEY=sk-or-xxxx...
 ```
 
-## 📚 Video Lessons
+Adapte ensuite le code pour lire la clé à partir de l’environnement (remplacer la valeur en dur).
 
-This project is built incrementally across multiple video lessons. Each commit represents a specific lesson in the series:
+### Lancer le graphe
 
-| Lesson | Commit | Description |
-|--------|--------|-------------|
-| 1 | [adbee18](https://github.com/emarco177/langgaph-course/commit/adbee18) | **Getting Started**: Initial setup for the reflection agent |
-| 2 | [aab1105](https://github.com/emarco177/langgaph-course/commit/aab1105) | **Project Structure**: Adding core files and dependencies with Poetry |
-| 3 | [d2f15d2](https://github.com/emarco177/langgaph-course/commit/d2f15d2) | **Chain Implementation**: Building Twitter influencer prompts and generation logic |
-| 4 | [ed491a6](https://github.com/emarco177/langgaph-course/commit/ed491a6) | **Graph Implementation**: Connecting nodes with conditional logic for feedback loops |
+Depuis la racine du projet :
 
-Each lesson builds on the previous one, demonstrating how to incrementally build a reflection agent architecture using LangGraph.
+```bash
+poetry run python main.py
+```
 
-## 👏 Acknowledgment
+Le script :
 
-This reflection agent implementation is based on the concepts and patterns described in the LangGraph documentation. For more information about reflection agents, visit the [LangGraph Reflection Tutorial](https://langchain-ai.github.io/langgraph/tutorials/reflection/reflection/).
+- Affiche la représentation Mermaid et ASCII du graphe.  
+- Construit un message de test demandant une liste à puces sur les nouveautés de Mistral AI.  
+- Invoque `graph.invoke(inputs)` avec ce message.  
+- Affiche la réponse finale générée par le nœud de sortie.
 
-## 🔗 Links
-[![portfolio](https://img.shields.io/badge/my_portfolio-000?style=for-the-badge&logo=ko-fi&logoColor=white)](https://www.udemy.com/course/langgraph/?referralCode=FEA50E8CBA24ECD48212)
-[![linkedin](https://img.shields.io/badge/linkedin-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/eden-marco/)
-[![Twitter Follow](https://img.shields.io/twitter/follow/EdenEmarco177?style=social)](https://twitter.com/EdenEmarco177)
+## Points clés à retenir
+
+- **LangGraph** gère l’orchestration des nœuds (état, transitions, condition d’arrêt).  
+- **OpenRouter + Devstral 2** fournit la puissance du LLM sans dépendre directement de l’API OpenAI.  
+- Le pattern **Generate–Reflect** permet de combiner amélioration stylistique et analyse critique en plusieurs passes.  
+- Le graphe est facilement extensible : il suffit d’ajouter de nouveaux nœuds (ex. validation, classification, filtrage) et de modifier les transitions pour enrichir le pipeline de traitement.
+
+[1](https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/images/37014263/d3be7425-14e4-4e3c-98c2-ef09b2951a48/image.jpg)
