@@ -8,6 +8,7 @@ from .config import tavily_tool
 from .prompts import generate_chain, reflect_chain
 from .tools import devstral_bench_validator
 from .llm_stats_playwright import fetch_llm_stats_table_playwright
+from .rag_mistral_cgu import build_rag_chain
 
 @traceable(name="benchmarks_node")
 def benchmarks_node(state: MessageGraph) -> dict:
@@ -100,6 +101,9 @@ def write_markdown_node(state: MessageGraph) -> dict:
         if content.startswith("## Actus récentes Mistral AI (Tavily)"):
             mistral_news_block = content
 
+        if content.startswith("[MISTRAL_CGU_ANSWER]"):
+            cgu_answer = content.replace("[MISTRAL_CGU_ANSWER]\n", "", 1)
+
     if final_content is None:
         human_msgs = [m for m in state["messages"] if isinstance(m, HumanMessage)]
         if human_msgs:
@@ -117,6 +121,9 @@ def write_markdown_node(state: MessageGraph) -> dict:
         "## Sortie principale",
         "",
         final_content,
+        "## Réponse CGU Mistral",
+        "",
+        cgu_answer or "_Aucune réponse RAG générée._",
     ])
 
     extra_sections: list[str] = []
@@ -194,4 +201,20 @@ def current_llm_benchmarks_node(state: MessageGraph) -> dict:
     )
 
     msg = HumanMessage(content=content)
+    return {"messages": state["messages"] + [msg]}
+
+
+@traceable(name="mistral_cgu_rag_node")
+def mistral_cgu_rag_node(state: MessageGraph) -> dict:
+    """
+    Utilise la base Chroma 'mistral_cgu' pour répondre à une question
+    sur la politique de confidentialité Mistral.
+    """
+    user_msg = state["messages"][-1]
+    question = user_msg.content
+
+    rag_chain = build_rag_chain()
+    answer = rag_chain.invoke(question)
+
+    msg = HumanMessage(content="[MISTRAL_CGU_ANSWER]\n" + answer.content)
     return {"messages": state["messages"] + [msg]}

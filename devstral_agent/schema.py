@@ -12,6 +12,6 @@ REFLECT = "reflect"
 VALIDATE = "validate_devstral_bench"
 WRITE_MD = "write_markdown"
 MISTRAL_NEWS = "mistral_news"
-MISTRAL_CGU_RAG = "mistral_cgu_rag"
 CURRENT_BENCH = "current_bench"      # <— ajoute / garde cette constante
 BENCH_TABLES = "bench_tables"
+MISTRAL_CGU_RAG = "mistral_cgu_rag"

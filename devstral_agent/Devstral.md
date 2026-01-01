@@ -4,62 +4,77 @@ _Pipeline LangGraph (Devstral 2 via OpenRouter, Tavily, Playwright, RAG CGU Mist
 
 ## Sortie principale
 
-Voici une analyse structurée des performances et comparaisons de **Mistral AI (Devstral 2, Devstral Small 2, Vibe CLI)** avec d'autres LLM, basée sur les benchmarks fournis, ainsi que des suggestions d'amélioration pour votre message :
+Voici une analyse structurée des performances et nouveautés de **Mistral AI (Devstral 2, Vibe CLI)** comparées à d'autres LLM, avec des suggestions d'amélioration et des points clés à mettre en avant :
 
 ---
 
-### **🔍 Analyse des performances & comparaisons clés**
+### **🔍 Analyse des Performances & Comparaisons**
+#### **1. Points Forts de Devstral 2**
+✅ **Efficacité sur les benchmarks de coding** :
+   - **SWE-bench Verified** : **72,2%** (meilleur que la plupart des modèles open-weight).
+   - **Terminal Bench** : **43,75%** (2ᵉ place open-weight).
+   - **SWE-bench** : **50,4%** (5ᵉ place open-weight).
+   - **Comparaison** : Devstral 2 surpasse des modèles plus gros comme **DeepSeek V3.2** (5x plus petit) et **Kimi K2** (8x plus petit), prouvant son efficacité en **rapport performance/taille**.
 
-#### **1. Devstral 2 (123B) – Le géant compact**
-- **SWE-bench (Software Engineering Benchmark)** :
-  - **72,2%** (version *Verified*, validée par des humains) → **Top 5 des modèles open-weight** (source : Vals.ai).
-  - **Comparaison** :
-    - **DeepSeek V3.2** (plus gros, ~600B) : Performance similaire mais avec **5x plus de paramètres** → Mistral prouve l’efficacité de son architecture.
-    - **Kimi K2** (proche de 1T paramètres) : **8x plus gros** pour des résultats équivalents → Avantages en déploiement et coût.
+✅ **Architecture optimisée** :
+   - **123B paramètres** avec une **fenêtre de contexte de 256K tokens** (idéal pour analyser des dépôts entiers).
+   - **Open weights** : Flexibilité pour les développeurs.
 
-- **Terminal Bench** :
-  - **43,75%** → **2ᵉ place parmi les modèles open-weight** (derrière des modèles souvent plus lourds).
-  - **Point fort** : Optimisé pour des **tâches réelles de coding** (ex : débogage, génération de scripts complexes).
+✅ **Vibe CLI** :
+   - **Intégration agentique** pour l’automatisation des tâches de dev (bug fixes, refactoring).
+   - **Open-source** : Accessible et personnalisable.
 
-- **Contexte étendu** :
-  - **256K tokens** → Idéal pour analyser des codebases entières ou des docs techniques sans découpage.
+#### **2. Comparaison avec d’autres LLM**
+| Modèle          | Taille (B) | SWE-bench | Terminal Bench | Avantages |
+|-----------------|------------|-----------|----------------|-----------|
+| **Devstral 2**  | 123B       | 50,4%     | 43,75%         | Compact, open-weight, bon pour le coding |
+| **DeepSeek V3.2** | 615B     | ?         | ?              | Plus gros mais moins efficace en rapport taille/perf |
+| **Kimi K2**     | 984B       | ?         | ?              | Très gros, mais pas forcément meilleur |
+| **Devstral Small 2** | 24B   | ~40%      | ~40%           | Économique, bon pour du matériel limité |
 
-#### **2. Devstral Small 2 (24B) – L’option économique**
-- **SWE-bench** : **68%** → **7ᵉ place** (open-weight), mais avec **28x moins de paramètres** que DeepSeek V3.2.
-- **Terminal Bench** : **40%** → **7ᵉ place**, mais **41x plus petit** que Kimi K2.
-- **Cas d’usage** :
-  - Déploiement sur **hardware limité** (ex : laptops, serveurs low-cost).
-  - **Rapport performance/prix imbattable** pour les startups ou équipes avec budgets serrés.
+#### **3. Suggestions d’Amélioration**
+🔹 **Benchmarking plus large** :
+   - Ajouter des tests sur **HumanEval**, **MBPP**, ou **DS-1000** pour évaluer la généralisation.
+   - Comparer avec **Llama 3.1** ou **CodeLlama** sur des tâches similaires.
 
-#### **3. Vibe CLI – L’outil qui change la donne**
-- **Intégration native** avec Devstral 2/Small 2 pour :
-  - **Autocomplétion intelligente** en terminal.
-  - **Génération/exécution de commandes** complexes (ex : scripts shell, gestion de conteneurs).
-- **Différenciation** :
-  - Contrairement à des outils comme **GitHub Copilot CLI** (basé sur des modèles propriétaires), Vibe CLI est **open-source** et optimisé pour les workflows devs avancés.
+🔹 **Optimisation pour d’autres langages** :
+   - Devstral 2 semble axé sur le **Python/JavaScript** (d’après les benchmarks).
+   - Étendre les tests à **Rust, Go, ou C++** pour couvrir plus de cas d’usage.
 
-#### **4. Comparaisons avec d’autres LLM (open-weight & propriétaires)**
-| Modèle               | Taille (params) | SWE-bench (%) | Terminal Bench (%) | Points clés |
-|----------------------|-----------------|---------------|--------------------|-------------|
-| **Devstral 2**       | 123B            | **72,2**      | **43,75**          | Top open-weight, contexte 256K |
-| **Devstral Small 2** | 24B             | 68            | 40                 | Ultra-léger, coût réduit |
-| **DeepSeek V3.2**    | ~600B           | ~75           | ~45                | Plus gros mais peu scalable |
-| **Kimi K2**          | ~1T             | ~70           | ~42                | Performant mais très lourd |
-| **Code Llama 70B**   | 70B             | ~65           | ~38                | Bon mais moins optimisé pour le coding |
-| **GPT-4o** (proprié.)| N/A             | ~80           | ~50                | Meilleur mais fermé/coûteux |
+🔹 **Amélioration de Vibe CLI** :
+   - Intégrer des **plugins pour IDE** (VS Code, PyCharm) pour une adoption plus large.
+   - Ajouter des **exemples concrets** (ex : correction de bugs en temps réel).
 
-**Insights** :
-- Mistral **dépasse Code Llama** sur tous les benchmarks avec des modèles **plus petits**.
-- **Proche de GPT-4o** sur des tâches de coding, mais en **open-weight** → Avantage pour la transparence et la customisation.
-- **DeepSeek et Kimi** sont plus performants sur le papier, mais leur taille les rend **peu pratiques** pour la plupart des entreprises.
+🔹 **Transparence sur les limites** :
+   - Clarifier les **cas où Devstral 2 est moins performant** (ex : tâches non-codantes).
+   - Documenter les **biais potentiels** (ex : sur-optimisation pour certains benchmarks).
 
 ---
 
-### **📌 Suggestions d’amélioration pour votre message**
+### **📌 Liste des Points Clés à Retenir**
+- **Devstral 2** est un **modèle compact mais puissant** pour le coding, surpassant des modèles bien plus gros.
+- **Vibe CLI** est un outil prometteur pour l’**automatisation des tâches de dev**.
+- **Comparaison gagnante** : Meilleur rapport **taille/performance** que DeepSeek ou Kimi.
+- **Points à améliorer** : Benchmarks plus variés, support multi-langages, intégration IDE.
 
-#### **1. Ajouter des comparaisons directes**
-- **Exemple** :
-  > *"Devstral 2 surpasse **Code Llama
+**→ Mistral AI montre qu’on peut être performant sans être énorme ! 🚀**
+
+*(Sources : Mistral AI, Vals.ai, Analytics Vidhya, Ars Technica)*
+
+---
+Cette analyse met en lumière les forces de Mistral tout en identifiant des axes d’amélioration pour rester compétitif face à d’autres LLM. 😊
+## Réponse CGU Mistral
+
+D'après les extraits fournis de la politique de confidentialité de Mistral AI, **aucune information pertinente** n'est disponible pour répondre à votre question concernant le rapport de validation des benchmarks "Devstral 2".
+
+### Points clés :
+1. **Absence de données exploitables** : Les extraits contiennent des caractères illisibles ou corrompus (symboles, codes binaires), sans texte clair sur les benchmarks, les performances, ou les comparatifs de modèles.
+2. **Politique de confidentialité** : Le document semble se concentrer sur des aspects juridiques ou techniques internes (ex. : métadonnées de flux PDF), sans aborder les sujets que vous mentionnez (chiffres de performance, modèles concurrents comme DeepSeek, etc.).
+
+### Conclusion :
+**Ce n'est pas précisé dans la politique de confidentialité de Mistral AI.** Pour une réponse exacte, il faudrait consulter un document officiel dédié aux benchmarks ou aux performances des modèles.
+
+Si vous avez besoin d'une analyse basée sur d'autres sources, je peux vous aider à reformuler votre demande.
 
 ## Benchmarks et actus LLM
 
@@ -81,16 +96,20 @@ Voici une analyse structurée des performances et comparaisons de **Mistral AI (
 _Source: https://llm-stats.com/benchmarks/llm-leaderboard-full_
 ## Actus récentes Mistral AI (Tavily)
 
+- **Mistral AI surfs vibe-coding tailwinds with new coding models**
+  # Mistral AI surfs vibe-coding tailwinds with new coding models
+
+Anna Heim
+
+French AI startup Mistral today launched Devstral 2, a new generation of its AI model designed for coding, as the company seeks to catch up to bigger AI labs like A...
+  Source: https://techcrunch.com/2025/12/09/mistral-ai-surfs-vibe-coding-tailwinds-with-new-coding-models/
+
 - **Mistral DevStral 2 & Vibe CLI - Analytics Vidhya**
   Mistral AI’s latest announcement introduces DevStral 2 (123B parameters), DevStral Small 2 (24B), and the Mistral Vibe CLI, a terminal-native coding assistant built for agentic coding tasks. Both models are fully open source and tuned for p...
   Source: https://www.analyticsvidhya.com/blog/2025/12/mistral-devstral-2-and-vibe-cli/
 
-- **Mistral AI's Devstral 2 is an open-weights vibe coding model built to ...**
-  Mistral AI says its primary focus with Devstral 2 is operational efficiency. It combines its 123 billion-parameter dense transformer architecture with a 256,000 token context window to achieve an impressive 72.2% score on the SWE-bench benc...
-  Source: https://siliconangle.com/2025/12/09/mistral-ais-devstral-2-open-weights-vibe-coding-model-built-rival-best-proprietary-systems/
-
 - **Mistral AI launches Devstral 2 coding model and Mistral Vibe CLI for ...**
-  Mistral is also offering Devstral Small, a 24‑billion‑parameter model that can run locally on higher‑end consumer hardware such as desktop workstations or gaming‑class GPUs. According to earlier Devstral documentation, the family is optimiz...
+  The Devstral 2 and Vibe CLI launches extend Mistral’s efforts to compete with established coding assistants such as GitHub Copilot, Cursor and Windsurf, as well as larger AI labs like Anthropic and OpenAI that provide code‑capable general m...
   Source: https://mlq.ai/news/mistral-ai-launches-devstral-2-coding-model-and-mistral-vibe-cli-for-vibe-coding-workflows/
 
 Enjoy 😊

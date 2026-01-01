@@ -1,7 +1,7 @@
 from langgraph.graph import END, StateGraph
 from langsmith import traceable
 
-from .schema import MessageGraph, BENCH, GENERATE, REFLECT, VALIDATE, WRITE_MD, MISTRAL_NEWS, CURRENT_BENCH
+from .schema import MessageGraph, BENCH, GENERATE, REFLECT, VALIDATE, WRITE_MD, MISTRAL_NEWS, CURRENT_BENCH, MISTRAL_CGU_RAG
 from .nodes import (
     benchmarks_node,
     generation_node,
@@ -10,6 +10,7 @@ from .nodes import (
     write_markdown_node,
     current_llm_benchmarks_node,
     mistral_news_node,
+    mistral_cgu_rag_node
 )
 
 def build_graph():
@@ -21,6 +22,7 @@ def build_graph():
     builder.add_node(VALIDATE, validate_devstral_bench_node)
     builder.add_node(WRITE_MD, write_markdown_node)
     builder.add_node(MISTRAL_NEWS, mistral_news_node)
+    builder.add_node(MISTRAL_CGU_RAG, mistral_cgu_rag_node)
 
 
     builder.set_entry_point(BENCH)
@@ -43,7 +45,8 @@ def build_graph():
         {REFLECT: REFLECT, VALIDATE: VALIDATE},
     )
     builder.add_edge(REFLECT, GENERATE)
-    builder.add_edge(VALIDATE, CURRENT_BENCH)
+    builder.add_edge(VALIDATE, MISTRAL_CGU_RAG)
+    builder.add_edge(MISTRAL_CGU_RAG, CURRENT_BENCH)
     builder.add_edge(CURRENT_BENCH, MISTRAL_NEWS)
     builder.add_edge(MISTRAL_NEWS, WRITE_MD)
     builder.add_edge(WRITE_MD, END)
