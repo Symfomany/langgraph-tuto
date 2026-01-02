@@ -9,6 +9,10 @@ from .prompts import generate_chain, reflect_chain
 from .tools import devstral_bench_validator
 from .llm_stats_playwright import fetch_llm_stats_table_playwright
 from .rag_mistral_cgu import build_rag_chain
+from .config import llm  # ou llm_cgu si tu as un LLM dédié
+from langchain_core.messages import AIMessage
+from .rag_mistral_cgu import build_retriever
+
 
 @traceable(name="benchmarks_node")
 def benchmarks_node(state: MessageGraph) -> dict:
@@ -19,14 +23,39 @@ def benchmarks_node(state: MessageGraph) -> dict:
         "articles techniques récents"
     )
     results = tavily_tool.invoke({"query": query})
+    
+     # Normaliser le format de results :
+    # - soit c'est une liste de dicts,
+    # - soit un dict unique,
+    # - soit une string.
+    if isinstance(results, str):
+        # on l'enveloppe dans un pseudo-item
+        items = [{"title": "", "content": results}]
+    elif isinstance(results, dict):
+        # certains clients retournent {"answer": "...", "results": [...]}
+        if "results" in results and isinstance(results["results"], list):
+            items = results["results"]
+        else:
+            items = [results]
+    elif isinstance(results, list):
+        items = results
+    else:
+        items = []
 
     snippets = []
     for item in results:
+        if isinstance(item, str):
+            snippets.append(item)
+            continue
         title = item.get("title", "")
         content = item.get("content", "")
         url = item.get("url", "")
         snippets.append(f"- **{title}**\n  {content[:300]}...\n  Source: {url}")
 
+    # fallback si rien
+    if not snippets and isinstance(results, str):
+        snippets = [results]
+        
     context_md = (
         "## Contexte benchmarks LLM (Tavily)\n\n"
         "Résultats web récents sur les performances de Mistral / Devstral "
@@ -88,6 +117,9 @@ def write_markdown_node(state: MessageGraph) -> dict:
             continue
 
         content = msg.content
+        
+         # 1) valeur par défaut
+        cgu_answer = None
 
         # Sortie principale (optionnellement taggée)
         if content.startswith("[FINAL_DEVSTRAL]"):
@@ -218,3 +250,193 @@ def mistral_cgu_rag_node(state: MessageGraph) -> dict:
 
     msg = HumanMessage(content="[MISTRAL_CGU_ANSWER]\n" + answer.content)
     return {"messages": state["messages"] + [msg]}
+
+
+
+### 
+# Self RAG Retriever
+###
+
+# --- Self-RAG CGU: PLAN ---
+
+def mistral_cgu_plan_node(state: MessageGraph) -> MessageGraph:
+    question = state.get("cgu_question") or ""
+
+    # fallback: dernière question utilisateur si cgu_question est vide
+    if not question:
+        for msg in reversed(state["messages"]):
+            if getattr(msg, "type", None) == "human":
+                question = msg.content
+                break
+
+    prompt = f"""
+Tu es un assistant spécialisé sur la politique de confidentialité de Mistral AI.
+
+Question: {question}
+
+1. Dis si tu as besoin de consulter la base documentaire (PDF CGU Mistral) pour répondre.
+2. Si oui, propose une requête de recherche concise (en français) pour interroger la base.
+
+Réponds STRICTEMENT au format:
+[RETRIEVE] yes|no
+[QUERY] <requête ou vide>
+""".strip()
+
+    out = llm.invoke(prompt)
+    text = out.content if hasattr(out, "content") else str(out)
+
+    # parsing très simple/robuste
+    retrieve = False
+    if "[RETRIEVE]" in text:
+        frag = text.split("[RETRIEVE]", 1)[1].splitlines()[0].lower()
+        retrieve = "yes" in frag
+
+    query = ""
+    if "[QUERY]" in text:
+        query = text.split("[QUERY]", 1)[1].strip()
+
+    scores = state.get("cgu_self_scores", {})
+    scores["retrieve"] = retrieve
+    scores["query"] = query or question
+
+    state["cgu_question"] = question
+    state["cgu_self_scores"] = scores
+
+    state["messages"] = state["messages"] + [
+        AIMessage(content=f"[CGU_PLAN]\n{text}")
+    ]
+    return state
+
+
+# --- Self-RAG CGU: RETRIEVE ---
+
+def mistral_cgu_retrieve_node(state: MessageGraph) -> MessageGraph:
+    scores = state.get("cgu_self_scores", {})
+    if not scores.get("retrieve", False):
+        # Pas de retrieval -> contexte vide
+        state["cgu_chunks"] = []
+        state["cgu_metadata"] = []
+        return state
+
+    query = scores.get("query") or state.get("cgu_question") or ""
+
+    retriever = build_retriever()
+    docs = retriever.get_relevant_documents(query)
+
+    chunks = [d.page_content for d in docs]
+    metas = [d.metadata for d in docs]
+
+    state["cgu_chunks"] = chunks
+    state["cgu_metadata"] = metas
+
+    preview = "\n\n---\n\n".join(c[:400] for c in chunks)
+    state["messages"] = state["messages"] + [
+        AIMessage(content=f"[CGU_RETRIEVE]\nQuery: {query}\n\n{preview}")
+    ]
+    return state
+
+
+# --- Self-RAG CGU: ANSWER ---
+
+def mistral_cgu_answer_node(state: MessageGraph) -> MessageGraph:
+    question = state.get("cgu_question") or ""
+    chunks = state.get("cgu_chunks", [])
+
+    context = "\n\n".join(chunks[:8])
+
+    prompt = f"""
+Tu réponds STRICTEMENT à partir de la politique de confidentialité de Mistral AI.
+
+Question: {question}
+
+Contexte (extraits de la politique):
+{context}
+
+1. Donne une réponse détaillée en français.
+2. Indique si la réponse est entièrement, partiellement, ou non supportée par les extraits.
+
+Format STRICT:
+[ANSWER]
+<réponse en français>
+
+[SUPPORT] full|partial|none
+[REASON] <explication courte>
+""".strip()
+
+    out = llm.invoke(prompt)
+    text = out.content if hasattr(out, "content") else str(out)
+
+    support = "partial"
+    if "[SUPPORT]" in text:
+        line = text.split("[SUPPORT]", 1)[1].splitlines()[0].strip().lower()
+        if "full" in line:
+            support = "full"
+        elif "none" in line:
+            support = "none"
+
+    scores = state.get("cgu_self_scores", {})
+    scores["support"] = support
+    scores["raw_answer"] = text
+    state["cgu_self_scores"] = scores
+
+    state["messages"] = state["messages"] + [
+        AIMessage(content=f"[MISTRAL_CGU_ANSWER]\n{text}")
+    ]
+    return state
+
+
+# --- Self-RAG CGU: CRITIQUE ---
+
+def mistral_cgu_critique_node(state: MessageGraph) -> MessageGraph:
+    scores = state.get("cgu_self_scores", {})
+    answer_block = scores.get("raw_answer", "")
+    question = state.get("cgu_question") or ""
+    chunks = state.get("cgu_chunks", [])
+
+    passages = "\n\n".join(chunks[:6])
+
+    prompt = f"""
+Tu es un critique factuel.
+
+Question: {question}
+
+Passages fournis:
+{passages}
+
+Réponse proposée:
+{answer_block}
+
+1. Dis si la réponse est bien supportée par les passages.
+2. Dis si on doit relancer un retrieval plus ciblé ou reformuler la requête.
+3. Propose une nouvelle requête si nécessaire.
+
+Réponds STRICTEMENT au format:
+[SUPPORT_OK] yes|no
+[RETRIEVE_AGAIN] yes|no
+[NEW_QUERY] <requête ou vide>
+[COMMENT] <analyse courte>
+""".strip()
+
+    out = llm.invoke(prompt)
+    text = out.content if hasattr(out, "content") else str(out)
+
+    retrieve_again = False
+    if "[RETRIEVE_AGAIN]" in text:
+        frag = text.split("[RETRIEVE_AGAIN]", 1)[1].splitlines()[0].lower()
+        retrieve_again = "yes" in frag
+
+    new_query = ""
+    if "[NEW_QUERY]" in text:
+        new_query = text.split("[NEW_QUERY]", 1)[1].splitlines()[0].strip()
+
+    scores["critique"] = text
+    scores["retrieve_again"] = retrieve_again
+    if new_query:
+        scores["query"] = new_query
+
+    state["cgu_self_scores"] = scores
+
+    state["messages"] = state["messages"] + [
+        AIMessage(content=f"[CGU_CRITIQUE]\n{text}")
+    ]
+    return state

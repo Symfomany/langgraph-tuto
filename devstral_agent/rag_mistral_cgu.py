@@ -21,7 +21,7 @@ CHROMA_DIR = "chroma_mistral_cgu"
 COLLECTION_NAME = "mistral_cgu"
 
 
-
+## CUDA if GPU detected
 device = "cuda" if torch.cuda.is_available() else "cpu"
 print(f"[RAG] Device embeddings: {device}")
 

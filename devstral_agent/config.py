@@ -1,6 +1,6 @@
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
-from langchain_community.tools.tavily_search import TavilySearchResults
+from langchain_tavily import TavilySearch
 import os
 
 load_dotenv()
@@ -26,7 +26,7 @@ llm = ChatOpenAI(
     },
 )
 
-tavily_tool = TavilySearchResults(
+tavily_tool = TavilySearch(
     max_results=5,
     search_depth="advanced",
     include_answer=True,
